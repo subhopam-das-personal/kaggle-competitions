@@ -91,6 +91,7 @@ def motion_profile(
         "decel_count": float(np.sum(a_signed < _DECEL_THRESH)),
         "a_scalar_max": float(np.max(a)),  # raw NGS scalar-accel peak (always >= 0)
         "total_turn_deg": float(np.sum(np.abs(ddir))),
+        "net_turn_deg": float(np.sum(ddir)),  # signed: + = net right bias, - = net left
         "n_direction_changes": float(np.sum(np.abs(ddir) > _CUT_THRESH_DEG)),
         "path_length": path_length,
         "start_end_disp": float(disp),
@@ -196,4 +197,54 @@ def player_level_combine_features(attempt_feats: pd.DataFrame) -> pd.DataFrame:
     out = out.rename(columns={"attempt": "n_combine_attempts"})
     # Collapse multi-level column names if groupby produced them.
     out.columns = [c[0] if isinstance(c, tuple) else c for c in out.columns]
+    return out
+
+
+def drill_specific_features(
+    attempt_feats: pd.DataFrame, drill_types: list[str], prefix: str = ""
+) -> pd.DataFrame:
+    """Aggregate per-attempt motion features for *specific* drill types into per-player
+    features, adding derived rate metrics.
+
+    Derived features:
+    - ``decel_rate``: deceleration events per second (control).
+    - ``dir_change_rate``: direction changes per second (agility).
+    - ``curvature``: total turn (deg) per yard of path.
+    - ``turn_asymmetry``: |net turn| / total turn in [0,1]; 1 = always turns one way.
+
+    Returns one row per ``nfl_id``. Columns (except ``nfl_id``) are prefixed with
+    ``prefix`` when given.
+    """
+    sub = attempt_feats[attempt_feats["drill_type"].isin(drill_types)].copy()
+    if sub.empty:
+        return pd.DataFrame()
+
+    sub["decel_rate"] = sub["decel_count"] / sub["duration_s"].replace(0, np.nan)
+    sub["dir_change_rate"] = sub["n_direction_changes"] / sub["duration_s"].replace(0, np.nan)
+    sub["curvature"] = sub["total_turn_deg"] / sub["path_length"].replace(0, np.nan)
+    sub["turn_asymmetry"] = sub["net_turn_deg"].abs() / sub["total_turn_deg"].replace(0, np.nan)
+
+    agg = {
+        "max_speed": "max",
+        "p95_speed": "max",
+        "max_accel": "max",
+        "min_accel": "min",  # most negative = hardest deceleration
+        "mean_accel": "mean",
+        "a_scalar_max": "max",
+        "decel_count": "sum",
+        "decel_rate": "mean",
+        "n_direction_changes": "sum",
+        "dir_change_rate": "mean",
+        "total_turn_deg": "sum",
+        "curvature": "mean",
+        "turn_asymmetry": "mean",
+        "attempt": "count",
+    }
+    agg = {k: v for k, v in agg.items() if k in sub.columns}
+
+    out = sub.groupby("nfl_id", dropna=False).agg(agg).reset_index()
+    out.columns = [c[0] if isinstance(c, tuple) else c for c in out.columns]
+    out = out.rename(columns={"attempt": "n_drills"})
+    if prefix:
+        out = out.rename(columns={c: f"{prefix}_{c}" for c in out.columns if c != "nfl_id"})
     return out
