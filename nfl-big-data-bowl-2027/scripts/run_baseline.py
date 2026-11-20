@@ -50,16 +50,23 @@ def main() -> int:
     if not play_feats.empty:
         career = career.merge(play_feats, on="nfl_id", how="left")
 
+    out_dir = Path(__file__).resolve().parent.parent / "outputs"
+    out_dir.mkdir(exist_ok=True)
+
+    # Feature-group ablation (draft capital vs. static tests vs. tracking motion).
+    ablation = baseline.run_feature_ablation(
+        players, combine_results, combine_player_feats, career, target=args.target
+    )
+    ablation.to_csv(out_dir / f"feature_ablation_{args.target}.csv", index=False)
+
+    # Full-model feature importances.
     result = baseline.run_baseline(
         players, combine_results, combine_player_feats, career, target=args.target
     )
-
-    out_dir = Path(__file__).resolve().parent.parent / "outputs"
-    out_dir.mkdir(exist_ok=True)
     result["feature_importance"].to_csv(
         out_dir / f"feature_importance_{args.target}.csv", index=False
     )
-    print(f"\nSaved feature importance to {out_dir / f'feature_importance_{args.target}.csv'}")
+    print(f"\nSaved outputs to {out_dir}/")
     return 0
 
 

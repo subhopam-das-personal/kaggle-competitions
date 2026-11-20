@@ -21,6 +21,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.model_selection import GroupKFold
+from scipy.stats import spearmanr
 
 # Static Combine-test features (from combine_results.csv) that are candidate predictors.
 STATIC_FEATURES = [
@@ -33,9 +34,12 @@ STATIC_FEATURES = [
 # Combine motion features (from combine_tracking.csv via combine_features).
 MOTION_FEATURES = [
     "max_speed", "mean_speed", "p95_speed", "max_accel", "mean_accel", "min_accel",
-    "accel_bursts", "decel_count", "total_turn_deg", "n_direction_changes",
-    "n_combine_attempts", "time_to_40_yds",
+    "a_scalar_max", "accel_bursts", "decel_count", "total_turn_deg",
+    "n_direction_changes", "n_combine_attempts", "time_to_40_yds",
 ]
+
+# Draft capital (a strong confounder: playing time is largely set by draft position).
+DRAFT_FEATURES = ["draft_round", "draft_pick_within_round", "draft_overall_pick"]
 
 # Named targets (regression vs classification).
 TARGETS = {
@@ -63,7 +67,9 @@ def build_dataset(
     df = df.merge(combine_player_feats, on="nfl_id", how="left")
     df = df.merge(career_targets_df, on="nfl_id", how="left")
 
-    feat_cols = [c for c in STATIC_FEATURES + MOTION_FEATURES if c in df.columns]
+    feat_cols = [
+        c for c in DRAFT_FEATURES + STATIC_FEATURES + MOTION_FEATURES if c in df.columns
+    ]
     # Add position as a categorical feature (LightGBM handles pandas category natively).
     if "combine_position" in df.columns:
         df["combine_position"] = df["combine_position"].astype("category")
@@ -134,6 +140,7 @@ def run_cv(
             "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
             "mae": float(mean_absolute_error(y_true, y_pred)),
             "r2": float(r2_score(y_true, y_pred)),
+            "spearman": float(spearmanr(y_true, y_pred).statistic),
             "n": int(y_true.notna().sum()),
         }
     else:
@@ -176,3 +183,49 @@ def run_baseline(
     print(feat_imp.head(15).to_string(index=False))
 
     return {"target": target, "metrics": metrics, "feature_importance": feat_imp, "oof": oof}
+
+
+def run_feature_ablation(
+    players: pd.DataFrame,
+    combine_results: pd.DataFrame,
+    combine_player_feats: pd.DataFrame,
+    career: pd.DataFrame,
+    target: str = "career_snaps",
+) -> pd.DataFrame:
+    """Compare CV performance across feature groups (draft capital vs. static tests vs.
+    tracking motion vs. all). Returns one row per feature set.
+
+    The interesting comparisons:
+    - ``static`` vs ``static+motion``: does Combine *tracking* add signal over the
+      classic stopwatch numbers?
+    - ``draft`` vs ``all``: does Combine information add anything beyond draft capital?
+    """
+    from .game_features import career_targets
+
+    X, y, groups = build_dataset(
+        players, combine_results, combine_player_feats, career_targets(career), target
+    )
+    pos_col = ["combine_position"] if "combine_position" in X.columns else []
+
+    def present(cols: list[str]) -> list[str]:
+        return [c for c in cols if c in X.columns]
+
+    subsets = {
+        "draft_capital": pos_col + present(DRAFT_FEATURES),
+        "static_tests": pos_col + present(STATIC_FEATURES),
+        "tracking_motion": pos_col + present(MOTION_FEATURES),
+        "static+motion": pos_col + present(STATIC_FEATURES) + present(MOTION_FEATURES),
+        "all": list(X.columns),
+    }
+
+    rows = []
+    for name, cols in subsets.items():
+        metrics, _, _ = run_cv(X[cols], y, groups, target=target)
+        metrics = {k: v for k, v in metrics.items() if k != "n"}
+        rows.append({"feature_set": name, "n_features": len(cols), **metrics})
+
+    result = pd.DataFrame(rows)
+    print(f"\n=== Feature-set ablation: {target} (GroupKFold by draft year) ===")
+    print(result.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    return result
+

@@ -165,24 +165,18 @@ python3 -m pip install --user --break-system-packages \
 (`--break-system-packages` is required because the system Python is externally-managed
 per PEP 668.)
 
-### 5.2 Kaggle credentials (REQUIRED — not yet present)
+### 5.2 Kaggle credentials (RESOLVED)
 
-Downloading the 9 CSVs requires Kaggle credentials. Create `~/.kaggle/kaggle.json` from
-your Kaggle account (Settings → API → *Create New Token*):
-
-```json
-{"username": "YOUR_KAGGLE_USERNAME", "key": "YOUR_KAGGLE_API_KEY"}
-```
-
-Then:
+The data is downloaded via the [`kagglehub`](https://github.com/Kaggle/kagglehub) Python
+package, which reads the Kaggle OAuth access token at `~/.kaggle/access_token`
+automatically (no `kaggle.json` / Kaggle CLI needed):
 
 ```bash
-chmod 600 ~/.kaggle/kaggle.json
+python3 -m pip install --user kagglehub
 bash scripts/download_data.sh
 ```
 
-> **Status:** `~/.kaggle/kaggle.json` is currently **absent** and the Kaggle MCP is
-> unauthenticated, so the data could not be downloaded during Phase 1. See §6.
+> The 9 CSVs (~2.2 GiB) are already downloaded into `data/` (gitignored).
 
 ### 5.3 Run the baseline
 
@@ -194,44 +188,52 @@ python scripts/smoke_test.py   # synthetic-data end-to-end check (no real data n
 
 ---
 
-## 6. Phase 1 status & blockers
+## 6. Phase 1 status
 
-- ✅ Repo structure, README, and data dictionary.
+- ✅ Repo structure, README, data dictionary.
 - ✅ Evaluation metric + submission format **verified from the live Evaluation page**
   (rubric-judged writeup; no numeric metric, no `sample_submission.csv`).
 - ✅ Python ML environment installed (`pip`, numpy, pandas, scikit-learn, lightgbm, pyarrow).
-- ✅ EDA + baseline code paths written and smoke-tested on synthetic data.
-- ⛔ **Blocked: data download.** Needs `~/.kaggle/kaggle.json` (Kaggle API token). The
-  Kaggle MCP `authorize` flow requires an interactive OAuth browser handshake that is not
-  available in this session, and unauthenticated MCP download returns `Unauthenticated`.
-- ⏳ EDA on real data and a real baseline CV score are **pending** data availability.
+- ✅ Data downloaded (9 CSVs, ~2.2 GiB) via `kagglehub` + `~/.kaggle/access_token`.
+- ✅ EDA run on real data (missingness, distributions, Combine→NFL correlation).
+- ✅ Baseline run on real data (LightGBM, GroupKFold by draft year).
 
-### What is needed to proceed
+### Baseline findings (career-snaps target, n=510)
 
-1. The user places `~/.kaggle/kaggle.json` (Kaggle username + API key), **or**
-2. The user completes Kaggle OAuth for the Kaggle MCP server.
+| Feature set | Spearman | R² |
+| :--- | :---: | :---: |
+| Draft capital only | 0.551 | −0.014 |
+| Static Combine tests | 0.361 | −1.62 |
+| Tracking motion only | −0.011 | −3.90 |
+| All features | **0.563** | −0.123 |
 
-Once either is in place, run `bash scripts/download_data.sh`, then
-`python scripts/run_baseline.py` and `notebooks/01_eda.ipynb`.
+**Takeaways:**
+
+- **Draft capital dominates** — playing time (`career_snaps`) is largely set by where a
+  player is drafted, so it is a heavily confounded target.
+- Pooled across positions, Combine tracking adds little; but **within a position group
+  the linkage is much stronger** (WR `vertical` r=+0.48, DL `forty` r=−0.35, CB `vertical`
+  r=+0.32, OL `n_direction_changes` r=+0.24). This confirms the competition's premise and
+  motivates position-specific modeling.
+- The raw `a` column in `combine_tracking.csv` is **non-negative** (a scalar speed-change
+  magnitude), so deceleration features must be derived from the speed profile (`ds/dt`).
 
 ---
 
 ## 7. Phase 2 recommendation
 
-With data in hand, prioritize in this order:
-
-1. **Feature engineering on `combine_tracking.csv`** — convert the 10 Hz time series into
-   physics-based motion features (peak/mean acceleration, deceleration counts, direction
-   change rate, curvature, asymmetry between left/right cuts). These are the *novel*
-   signals the competition is looking for, beyond the classic stopwatch numbers.
-2. **Position-group modeling** — Combine drills and game outcomes are highly
-   position-specific (WR/CB route & coverage, OL/DL first-step & pass rush). Build
-   separate models per position group rather than one global model.
-3. **Define a defensible NFL-performance target** — e.g. per-snap EPA, pressures allowed,
-   separation at pass-forward, or career snaps/games started — and validate it against
-   the Combine features with proper train/test leakage control (draft-year split).
-4. **Turn the strongest linkage into the writeup** — one focused, novel, coach-usable
-   story with ≤2,000 words and <10 figures, backed by the notebook.
+1. **Position-group modeling** — build separate models per position group (WR/CB, OL, DL,
+   TE, LB); the pooled signal is diluted ~3× relative to within-group signal.
+2. **Refine the target** — replace career *snaps* (opportunity, confounded by draft
+   capital) with a per-snap *performance* target (per-snap EPA, pressures allowed,
+   separation at pass-forward, sacks) and control for draft capital.
+3. **Deeper Combine motion features** — deceleration counts / rate (from `ds/dt`),
+   direction-change rate, curvature, left/right asymmetry, and per-drill 40-yd / 3-cone /
+   shuttle profiles rather than cross-drill aggregates.
+4. **Add the in-game tracking side** (`game_tracking_*.csv`) to build the symmetric
+   game-motion profile and test Combine→in-game motion transfer directly.
+5. **Writeup** — one focused, coach-usable story (≤2,000 words, <10 figures) backed by
+   the public notebook.
 
 ---
 

@@ -44,6 +44,12 @@ def motion_profile(
     Returns
     -------
     dict of scalar features (``np.float64`` / ``float``).
+
+    Notes
+    -----
+    The raw ``a`` column in ``combine_tracking.csv`` is non-negative (it is a scalar
+    speed-change magnitude, never signed), so *deceleration* is derived here as the
+    negative derivative of the speed profile ``s`` rather than read from ``a``.
     """
     n = len(x)
     if n == 0:
@@ -56,11 +62,15 @@ def motion_profile(
     dis = np.asarray(dis, dtype="float64")
     direction = np.asarray(direction, dtype="float64")
 
-    if t_elapsed is not None:
+    if t_elapsed is not None and len(np.asarray(t_elapsed)) == n:
         t = np.asarray(t_elapsed, dtype="float64")
         duration = float(t.max() - t.min())
+        # Signed acceleration from the speed time series (handles non-uniform spacing).
+        a_signed = np.gradient(s, t)
     else:
+        t = None
         duration = (n - 1) / 10.0  # assume 10 Hz
+        a_signed = np.gradient(s, 0.1)
 
     ddir = _wrap_deg_delta(np.diff(direction))
 
@@ -74,11 +84,12 @@ def motion_profile(
         "max_speed": float(np.max(s)),
         "mean_speed": float(np.mean(s)),
         "p95_speed": float(np.percentile(s, 95)),
-        "max_accel": float(np.max(a)),
-        "mean_accel": float(np.mean(a)),
-        "min_accel": float(np.min(a)),  # most negative = hardest deceleration
-        "accel_bursts": float(np.sum(a > _ACCEL_THRESH)),
-        "decel_count": float(np.sum(a < _DECEL_THRESH)),
+        "max_accel": float(np.max(a_signed)),
+        "mean_accel": float(np.mean(a_signed)),
+        "min_accel": float(np.min(a_signed)),  # most negative = hardest deceleration
+        "accel_bursts": float(np.sum(a_signed > _ACCEL_THRESH)),
+        "decel_count": float(np.sum(a_signed < _DECEL_THRESH)),
+        "a_scalar_max": float(np.max(a)),  # raw NGS scalar-accel peak (always >= 0)
         "total_turn_deg": float(np.sum(np.abs(ddir))),
         "n_direction_changes": float(np.sum(np.abs(ddir) > _CUT_THRESH_DEG)),
         "path_length": path_length,
@@ -167,6 +178,7 @@ def player_level_combine_features(attempt_feats: pd.DataFrame) -> pd.DataFrame:
         "max_accel": "max",
         "mean_accel": "mean",
         "min_accel": "min",
+        "a_scalar_max": "max",
         "accel_bursts": "sum",
         "decel_count": "sum",
         "total_turn_deg": "sum",

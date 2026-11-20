@@ -180,4 +180,48 @@ if {"combine_results", "combine_tracking", "player_career_successes"} <= set(ava
     plt.savefig(FIG_DIR / "combine_to_nfl_corr.png", dpi=100)
     plt.show()
 
+# %%
+# ---------------------------------------------------------------------------
+# 9. Position-group linkage (the competition's core premise)
+# ---------------------------------------------------------------------------
+# Pooling all positions dilutes the Combine->NFL signal (global |r| ~ 0.1-0.2). Here we
+# split by broad position group to show the linkage is position-specific.
+if {"players", "combine_results", "combine_tracking", "player_career_successes"} <= set(avail):
+    from scipy.stats import spearmanr
+
+    pos_map = {
+        "WR": "WR", "CB": "CB", "DE": "DE/OLB", "OLB": "DE/OLB", "DT": "DL", "NT": "DL",
+        "T": "OL", "G": "OL", "C": "OL", "TE": "TE", "RB": "RB", "FB": "RB",
+        "DB": "DB", "SS": "DB", "FS": "DB", "ILB": "LB", "MLB": "LB",
+    }
+    merged = cr.merge(player_feats, on="nfl_id", how="left").merge(car, on="nfl_id", how="left")
+    merged = players[["nfl_id", "nfl_position"]].merge(merged, on="nfl_id", how="left")
+    merged["pos_group"] = merged["nfl_position"].map(pos_map)
+
+    traits = ["forty", "vertical", "max_speed", "max_accel", "min_accel", "decel_count",
+              "n_direction_changes"]
+    rows = []
+    for g, sub in merged.groupby("pos_group"):
+        if len(sub) < 15:
+            continue
+        for t in traits:
+            s = sub[[t, "career_total_snaps"]].dropna()
+            if len(s) >= 10:
+                rows.append({"pos_group": g, "trait": t, "n": len(s),
+                             "spearman": spearmanr(s[t], s["career_total_snaps"]).statistic})
+
+    pos_corr = pd.DataFrame(rows)
+    if not pos_corr.empty:
+        print("\n## Combine trait vs career_snaps by position group (Spearman)\n")
+        wide = pos_corr.pivot_table(index="pos_group", columns="trait", values="spearman")
+        print(wide.round(2).to_string())
+        wide.to_csv(Path.cwd() / "outputs" / "position_group_corr.csv")
+
+        plt.figure(figsize=(12, 5))
+        sns.heatmap(wide, annot=True, fmt=".2f", cmap="coolwarm", center=0, cbar_kws={"label": "Spearman"})
+        plt.title("Combine trait vs career snaps by position group")
+        plt.tight_layout()
+        plt.savefig(FIG_DIR / "position_group_corr.png", dpi=100)
+        plt.show()
+
 print("\nEDA complete. Figures saved to outputs/figures/, tables to outputs/.")
