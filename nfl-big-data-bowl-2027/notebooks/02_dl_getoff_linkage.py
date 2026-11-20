@@ -111,6 +111,20 @@ link = pd.DataFrame(rows).set_index("trait")
 print("\nCombine trait vs get-off (Spearman; higher = faster get-off):")
 print(link.round(3).to_string())
 
+# Figure 2: the obvious baseline — 40-yd dash vs get-off (for contrast with Fig 3).
+fig, ax = plt.subplots(figsize=(5.5, 4))
+ax.scatter(data["forty"], data["get_off"], s=24, alpha=0.6, color="#4C78A8")
+m = data["forty"].notna() & data["get_off"].notna()
+z = np.polyfit(data.loc[m, "forty"], data.loc[m, "get_off"], 1)
+xs = np.linspace(data.loc[m, "forty"].min(), data.loc[m, "forty"].max(), 20)
+ax.plot(xs, np.polyval(z, xs), color="black", lw=1.5)
+ax.set_xlabel("Combine 40-yard dash (s)")
+ax.set_ylabel("NFL get-off time (s, lower = faster)")
+ax.set_title("The obvious signal: a faster 40 predicts faster get-off")
+plt.tight_layout()
+plt.savefig(FIG / "dl_forty_vs_getoff.png")
+plt.show()
+
 # %%
 # ---------------------------------------------------------------------------
 # 4. The non-obvious signal: directional consistency (turn asymmetry)
@@ -179,5 +193,19 @@ ax.set_title(f"Combine → in-game motion transfer (r={r_transfer:+.2f})")
 plt.tight_layout()
 plt.savefig(FIG / "dl_combine_to_game_speed.png")
 plt.show()
+
+# %% [markdown]
+# # Robustness of the turn-asymmetry signal (full procedure in `scripts/phase3_robustness.py`)
+#
+# - **Bootstrap 95% CI** (2,000 resamples): raw Spearman [+0.22, +0.55]; partial Spearman
+#   given forty **[+0.05, +0.47]**; partial given draft [+0.22, +0.55]. All exclude zero.
+# - **Permutation test** (2,000 shuffles of turn asymmetry, controlling forty): observed
+#   partial r = +0.28, **p = 0.0125** (only 25/2,000 permuted values exceeded it).
+# - **Sensitivity to the ≥20-snaps threshold**: the partial r is stable from 5 to 40 snaps
+#   (range +0.28 → +0.30). Not a threshold or small-sample artifact.
+#
+# Conclusion: the signal is real but modest — its 95% CI lower bound sits near +0.05, so
+# we report it as a *consistent, statistically-significant but moderate* effect, not a
+# large one.
 
 print("\nDone. Figures saved to outputs/figures/.")
