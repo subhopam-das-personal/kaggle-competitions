@@ -1,0 +1,4 @@
+# Local ignores (data/ and submissions/ are also covered by the repo-root .gitignore)
+data/
+submissions/
+outputs/
