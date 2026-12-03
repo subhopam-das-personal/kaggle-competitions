@@ -1,41 +1,39 @@
 # Kaggle Competitions Repository
 
-This repository contains my Kaggle competition submissions, notebooks, and supporting code.
+Competition entries, notebooks, and supporting code.
 
 ## Competitions
 
+### Enveda CASMI 2026 — Molecule ID From Mass Spectra
+- **Status:** Active — baseline submitted 2026-12-03
+- **Deadline:** 2026-12-14 23:59 UTC
+- **Metric:** MRR@25 (ranked SMILES per molecule)
+- **Folder:** [`enveda-casmi26-molecule-id/`](enveda-casmi26-molecule-id/)
+- **Branch:** `ao/casmi26/root`
+
+### NFL Big Data Bowl 2027
+- **Status:** Submitted 2026-12-03 to the Open Track; human-judged after the 2027-01-06 deadline
+- **Entry:** writeup + public notebook
+- **Branch:** `ao/nfl-kaggle/root` (pushed; see that branch for `nfl-big-data-bowl-2027/`)
+
 ### NVIDIA Nemotron Model Reasoning Challenge
-- **Status:** Active
-- **Deadline:** 2026-06-15
-- **Repository:** [subhopam-das-personal/nvidia-nemotron-ml](https://github.com/subhopam-das-personal/nvidia-nemotron-ml)
-- **Score:** TBD
+- **Status:** Closed 2026-06-15 (research brief produced; no competition score recorded)
+- **Folder:** [`nvidia-nemotron-reasoning/`](nvidia-nemotron-reasoning/)
 
 ## Repository Structure
 
 ```
-├── README.md
-├── competitions/
-│   ├── nvidia-nemotron-reasoning/
-│   │   ├── notebooks/           # Kaggle notebooks ready to upload
-│   │   ├── data/               # Generated training data
-│   │   ├── src/               # Supporting code (oracles, eval harness)
-│   │   └── submissions/        # Trained adapters (rank ≤ 32)
-└── shared/                 # Shared utilities, scripts
-    ├── notebooks/            # Exploratory notebooks
-    └── archive/             # Old competition submissions
+.
+├── enveda-casmi26-molecule-id/   # CASMI 2026: data, scripts, notebooks, benchmark
+├── nvidia-nemotron-reasoning/    # Nemotron research brief, oracles, eval harness
+└── README.md
 ```
 
-## Quick Start
+## Notes
 
-1. Each competition gets its own folder under `competitions/`
-2. Upload notebooks directly from `competitions/[name]/notebooks/` to Kaggle
-3. Commit trained adapters to `competitions/[name]/submissions/`
-4. Follow the README in each competition folder
+- Competition data and submission files are gitignored; each competition's README documents how to fetch them.
+- Code borrowed from public Kaggle notebooks is attributed in the relevant competition README/notebook.
 
 ## License
 
 MIT License - feel free to use this code for your own competitions.
-
----
-
-*Last updated: $(date +%Y-%m-%d)
