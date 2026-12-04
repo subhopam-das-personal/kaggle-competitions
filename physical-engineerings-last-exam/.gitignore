@@ -1,0 +1,10 @@
+# Third-party reference clones (see README).
+kit/
+submission-template/
+
+# Local entry environment and test output.
+harness/.venv/
+harness/__pycache__/
+harness/tests/__pycache__/
+harness/runs/
+*.env

@@ -1,0 +1,15 @@
+openai==3.26.1
+websockets==15.0.1
+# Engineering libraries available to the harness-side local_python tool.
+pandas
+numpy
+scipy
+openpyxl
+python-docx
+python-pptx
+PyMuPDF
+ezdxf
+ifcopenshell
+pint
+sympy
+shapely
