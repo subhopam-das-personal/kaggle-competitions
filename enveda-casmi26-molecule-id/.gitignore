@@ -1,0 +1,17 @@
+# Competition data and derived candidate/label files stay local.
+data/
+outputs/*.parquet
+outputs/*.csv
+outputs/*.jsonl
+outputs/*.npy
+outputs/*.npz
+
+# Large debug/variant notebooks; the submitted notebook is tracked.
+notebooks/casmi26-full-visible-debug.ipynb
+notebooks/casmi26-lb-0-531-coverage-gate.ipynb
+notebooks/casmi26-lb-0-531-coverage-gate-w05.ipynb
+notebooks/casmi26-lb-0-531-coverage-w05.ipynb
+
+.venv/
+__pycache__/
+*.log
